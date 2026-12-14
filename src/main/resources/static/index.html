@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#344E41">
+    <meta name="description" content="Manage your income, expenses and savings with FinWise AI.">
+
+    <title>Personal Finance Tracker | FinWise AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <!-- MOBILE TOP BAR -->
+    <div class="topbar">
+        <button type="button" class="menu-toggle" id="menuToggle"
+                aria-label="Open navigation" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+        <div class="topbar-title">FinWise</div>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-mark"><span>F</span></div>
+            <div class="brand-text">
+                <strong>FinWise</strong>
+                <span>Personal Finance Tracker</span>
+            </div>
+        </div>
+
+        <div class="nav-heading">MENU</div>
+
+        <nav class="nav" id="mainNav" aria-label="Main navigation">
+            <a href="#overview" class="nav-link active" data-view-target="overview">
+                <svg viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+                    <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+                    <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+                </svg>
+                Dashboard
+            </a>
+
+            <a href="#analysis" class="nav-link" data-view-target="analysis">
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>
+                </svg>
+                Analysis
+            </a>
+
+            <a href="#import" class="nav-link" data-view-target="import">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>
+                </svg>
+                PhonePe Import
+            </a>
+
+            <a href="#add" class="nav-link" data-view-target="add">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 8v8M8 12h8"/>
+                </svg>
+                Add Transaction
+            </a>
+
+            <a href="#transactions" class="nav-link" data-view-target="transactions">
+                <svg viewBox="0 0 24 24">
+                    <path d="M7 7h13M7 7l3-3M7 7l3 3M17 17H4M17 17l-3-3M17 17l-3 3"/>
+                </svg>
+                Transactions
+            </a>
+
+            <a href="#finwiseSection" class="nav-link" data-view-target="finwise">
+                <svg viewBox="0 0 24 24">
+                    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>
+                </svg>
+                FinWise AI
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-info">
+                <div class="sidebar-info-icon">✓</div>
+                <div>
+                    <strong>FinWise Secure</strong>
+                    <span>Personal finance overview</span>
+                </div>
+            </div>
+            <div class="sidebar-foot">Spring Boot · Java 21</div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+        <div class="container">
+
+            <!-- VIEW 1: DASHBOARD -->
+            <div class="view-panel active" id="view-overview" data-view="overview">
+                <header class="page-header" id="overview">
+                    <div>
+                        <p class="eyebrow">FINANCIAL OVERVIEW</p>
+                        <h1>Welcome to FinWise</h1>
+                        <p class="subtitle">
+                            Track your money. Understand your spending.
+                            Build better financial habits.
+                        </p>
+                    </div>
+                    <div class="header-date">
+                        <span class="header-date-label">YOUR FINANCE DASHBOARD</span>
+                        <strong>Personal Overview</strong>
+                    </div>
+                </header>
+
+                <section class="dashboard">
+                    <div class="card balance">
+                        <div class="card-top">
+                            <div>
+                                <p class="card-label">CURRENT BALANCE</p>
+                                <h2 id="balance">₹0.00</h2>
+                            </div>
+                            <div class="card-icon">₹</div>
+                        </div>
+                        <p class="card-description">Your available financial balance</p>
+                    </div>
+
+                    <div class="card income">
+                        <div class="card-top">
+                            <div>
+                                <p class="card-label">TOTAL INCOME</p>
+                                <h2 id="income">₹0.00</h2>
+                            </div>
+                            <div class="card-icon">↗</div>
+                        </div>
+                        <p class="card-description">Total money received</p>
+                    </div>
+
+                    <div class="card expense">
+                        <div class="card-top">
+                            <div>
+                                <p class="card-label">TOTAL EXPENSE</p>
+                                <h2 id="expense">₹0.00</h2>
+                            </div>
+                            <div class="card-icon">↘</div>
+                        </div>
+                        <p class="card-description">Total money spent</p>
+                    </div>
+                </section>
+
+                <div class="welcome-panel">
+                    <p class="eyebrow">YOUR MONEY, MADE CLEARER</p>
+                    <h2>Welcome to your financial workspace.</h2>
+                    <p>
+                        Use the menu to explore your monthly analysis, import
+                        PhonePe transactions, record expenses and ask FinWise AI
+                        for financial insights.
+                    </p>
+                    <button type="button" class="welcome-action" data-open-view="transactions">
+                        View Transactions →
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 2: MONTHLY ANALYSIS -->
+            <div class="view-panel" id="view-analysis" data-view="analysis">
+                <section class="monthly-analysis-section" id="analysis">
+                    <div class="section-heading analysis-header">
+                        <div>
+                            <p class="eyebrow">FINANCIAL INSIGHTS</p>
+                            <h2>Monthly Financial Analysis</h2>
+                            <p>Understand your income, expenses and savings.</p>
+                        </div>
+
+                        <div class="month-selector">
+                            <select id="analysisYear" aria-label="Select year"></select>
+                            <select id="analysisMonth" aria-label="Select month"></select>
+                            <button type="button" id="loadAnalysisBtn">View Analysis</button>
+                        </div>
+                    </div>
+
+                    <div class="monthly-summary">
+                        <div class="summary-card">
+                            <span class="summary-icon income-icon">↗</span>
+                            <h3>Monthly Income</h3>
+                            <h2 id="monthlyIncome">₹0</h2>
+                        </div>
+                        <div class="summary-card">
+                            <span class="summary-icon expense-icon">↘</span>
+                            <h3>Monthly Expenses</h3>
+                            <h2 id="monthlyExpense">₹0</h2>
+                        </div>
+                        <div class="summary-card">
+                            <span class="summary-icon savings-icon">₹</span>
+                            <h3>Monthly Savings</h3>
+                            <h2 id="monthlySavings">₹0</h2>
+                        </div>
+                        <div class="summary-card">
+                            <span class="summary-icon rate-icon">%</span>
+                            <h3>Savings Rate</h3>
+                            <h2 id="savingsRate">0%</h2>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid">
+                        <div class="chart-card">
+                            <div class="chart-heading">
+                                <h3>Income vs Expenses</h3>
+                                <span>Monthly comparison</span>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="incomeExpenseChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="chart-card">
+                            <div class="chart-heading">
+                                <h3>Category-wise Expenses</h3>
+                                <span>Spending distribution</span>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="categoryExpenseChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="chart-card full-chart">
+                            <div class="chart-heading">
+                                <h3>Monthly Savings Trend</h3>
+                                <span>Track your savings over time</span>
+                            </div>
+                            <div class="chart-container trend-chart">
+                                <canvas id="savingsTrendChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p id="analysisStatus" role="status" aria-live="polite"></p>
+                </section>
+            </div>
+
+            <!-- VIEW 3: PHONEPE IMPORT -->
+            <div class="view-panel" id="view-import" data-view="import">
+                <section class="import-section" id="import">
+                    <div class="section-heading">
+                        <p class="eyebrow">AUTOMATIC IMPORT</p>
+                        <h2>Import PhonePe Transactions</h2>
+                        <p>
+                            Upload your PhonePe statement in CSV format
+                            to automatically import your transactions.
+                        </p>
+                    </div>
+
+                    <div class="upload-container">
+                        <div class="upload-icon">↑</div>
+                        <div class="upload-content">
+                            <strong>Upload your PhonePe statement</strong>
+                            <span>Choose a CSV file from your device</span>
+                        </div>
+                        <input type="file" id="phonePeFile" accept=".csv,text/csv">
+                        <button type="button" id="uploadPhonePeBtn">Upload &amp; Import</button>
+                    </div>
+
+                    <p id="uploadStatus" role="status" aria-live="polite"></p>
+
+                    <div id="importSummary" style="display:none;">
+                        <h3>Import Summary</h3>
+                        <p>Total Transactions: <strong id="totalImported">0</strong></p>
+                        <p>Successfully Imported: <strong id="successfulImports">0</strong></p>
+                        <p>Duplicates Skipped: <strong id="duplicatesSkipped">0</strong></p>
+                        <p>Manual Review: <strong id="manualReviewCount">0</strong></p>
+                    </div>
+
+                    <div id="phonePePreview" style="display:none;">
+                        <h3>Transaction Preview</h3>
+                        <div class="preview-table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Description</th>
+                                        <th>Type</th>
+                                        <th>Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="phonePePreviewTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- VIEW 4: ADD TRANSACTION -->
+            <div class="view-panel" id="view-add" data-view="add">
+                <section class="form-section" id="add">
+                    <div class="section-heading">
+                        <p class="eyebrow">TRANSACTION MANAGEMENT</p>
+                        <h2>Add New Transaction</h2>
+                        <p>Record your income or expenses.</p>
+                    </div>
+
+                    <form id="transactionForm">
+                        <div class="grid">
+                            <input type="text" id="title" placeholder="Transaction Title" required>
+                            <input type="number" id="amount" placeholder="Amount" min="0.01" step="0.01" required>
+
+                            <select id="type" required>
+                                <option value="">Select Type</option>
+                                <option value="Income">Income</option>
+                                <option value="Expense">Expense</option>
+                            </select>
+
+                            <select id="category" required>
+                                <option value="">Select Category</option>
+                                <option>Job</option>
+                                <option>Food</option>
+                                <option>Travel</option>
+                                <option>Shopping</option>
+                                <option>Rent</option>
+                                <option>Bills</option>
+                                <option>Entertainment</option>
+                                <option>Health</option>
+                                <option>Other</option>
+                            </select>
+
+                            <input type="date" id="transactionDate" required>
+                        </div>
+
+                        <button type="submit">+ Add Transaction</button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- VIEW 5: TRANSACTIONS -->
+            <div class="view-panel" id="view-transactions" data-view="transactions">
+                <section class="search-box">
+                    <div>
+                        <p class="eyebrow">TRANSACTION HISTORY</p>
+                        <h2>Find Transactions</h2>
+                    </div>
+                    <input type="text" id="search"
+                           placeholder="Search by title, category or type">
+                </section>
+
+                <section class="table-section" id="transactions">
+                    <div class="section-heading">
+                        <h2>Recent Transactions</h2>
+                        <p>View and manage your recorded transactions.</p>
+                    </div>
+
+                    <div class="preview-table-container transaction-table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Title</th>
+                                    <th>Amount</th>
+                                    <th>Type</th>
+                                    <th>Category</th>
+                                    <th>Date</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactionTable"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- VIEW 6: FINWISE AI -->
+            <div class="view-panel" id="view-finwise" data-view="finwise">
+                <section class="finwise-section" id="finwiseSection">
+                    <div class="finwise-header">
+                        <div class="ai-brand-icon">✦</div>
+                        <div>
+                            <p class="eyebrow">SMART FINANCIAL ASSISTANT</p>
+                            <h2>FinWise AI</h2>
+                            <p>
+                                Your intelligent personal finance assistant.
+                                Ask questions about your income, expenses and savings.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="finwise-chat-container">
+                        <div id="chatMessages" class="chat-messages"
+                             role="log" aria-live="polite">
+                            <div class="bot-message">
+                                <strong>FinWise AI</strong>
+                                <p>
+                                    Hello! 👋 I'm FinWise AI, your personal
+                                    finance assistant. Ask me about your income,
+                                    expenses, savings and spending habits!
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="suggested-questions">
+                            <p>Try asking FinWise AI</p>
+                            <button type="button" class="suggestion-btn"
+                                    data-question="Analyse my income and expenses.">
+                                Analyse my finances
+                            </button>
+                            <button type="button" class="suggestion-btn"
+                                    data-question="Which category has the highest spending?">
+                                Highest spending category
+                            </button>
+                            <button type="button" class="suggestion-btn"
+                                    data-question="How can I save more money?">
+                                Saving suggestions
+                            </button>
+                            <button type="button" class="suggestion-btn"
+                                    data-question="Give me a summary of my financial situation.">
+                                Financial summary
+                            </button>
+                        </div>
+
+                        <div class="chat-input-container">
+                            <input type="text" id="chatInput"
+                                   placeholder="Ask FinWise AI anything..."
+                                   autocomplete="off">
+                            <button type="button" id="sendChatBtn">Send ➤</button>
+                        </div>
+
+                        <p id="chatStatus" role="status" aria-live="polite"></p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- FOOTER -->
+            <footer>
+                <div class="footer-brand">FinWise</div>
+                <p>
+                    © 2026 Personal Finance Tracker |
+                    Built with Spring Boot, Java and FinWise AI
+                </p>
+            </footer>
+
+        </div>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
