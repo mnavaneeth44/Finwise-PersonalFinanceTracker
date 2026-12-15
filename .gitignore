@@ -33,7 +33,7 @@ build/
 .vscode/
 
 # Local configuration and secrets
-src/main/resources/application.properties
+#src/main/resources/application.properties
 
 # IDE and build files
 .metadata/
