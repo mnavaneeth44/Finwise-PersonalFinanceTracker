@@ -1,38 +1,69 @@
+
 // =====================================
 // FINWISE PERSONAL FINANCE TRACKER
 // COMPLETE UPDATED JAVASCRIPT
 // =====================================
 
-
-// =====================================
-// API URLS
-// =====================================
-
-const apiUrl = "http://localhost:8082/transactions";
-const phonePeUploadUrl = "http://localhost:8082/phonepe/import";
-const aiChatUrl = "http://localhost:8082/ai/chat";
-const monthlyAnalysisUrl = "http://localhost:8082/analysis/monthly";
+// API URLs
+// Relative URLs work both locally and on Render.
+const apiUrl = "/transactions";
+const phonePeUploadUrl = "/phonepe/import";
+const aiChatUrl = "/ai/chat";
+const monthlyAnalysisUrl = "/analysis/monthly";
 
 let transactions = [];
 let editingId = null;
 
-// Chart instances (declared early so navigation can safely use them)
+// Chart instances
 let incomeExpenseChart = null;
 let categoryExpenseChart = null;
 let savingsTrendChart = null;
 
-// Theme status colours
+// Status colours
 const statusColors = {
     error: "#A4533F",
     info: "#344E41",
     success: "#588157"
 };
 
-// Button labels (kept in sync with index.html)
 const addButtonLabel = "+ Add Transaction";
 const updateButtonLabel = "💾 Update Transaction";
 const importButtonLabel = "Upload & Import";
 
+// =====================================
+// HELPER FUNCTIONS
+// =====================================
+
+function getElement(id) {
+    return document.getElementById(id);
+}
+
+function formatRupees(amount) {
+    return "₹" + Number(amount || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+async function readResponse(response) {
+    const text = await response.text();
+
+    if (!text) return null;
+
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
+}
+
+function getErrorMessage(result, fallback) {
+    if (typeof result === "string" && result.trim()) {
+        return result;
+    }
+
+    return result?.message || result?.response || fallback;
+}
 
 // =====================================
 // SINGLE PAGE NAVIGATION
@@ -41,27 +72,28 @@ const importButtonLabel = "Upload & Import";
 const navLinks = document.querySelectorAll(".nav-link");
 const viewPanels = document.querySelectorAll(".view-panel");
 
-const sidebar = document.getElementById("sidebar");
-const menuToggle = document.getElementById("menuToggle");
-const scrim = document.getElementById("scrim");
+const sidebar = getElement("sidebar");
+const menuToggle = getElement("menuToggle");
+const scrim = getElement("scrim");
 const mainContent = document.querySelector(".main");
 
 function closeMobileMenu() {
-    sidebar.classList.remove("open");
-    scrim.classList.remove("show");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Open navigation");
+    sidebar?.classList.remove("open");
+    scrim?.classList.remove("show");
+
+    menuToggle?.setAttribute("aria-expanded", "false");
+    menuToggle?.setAttribute("aria-label", "Open navigation");
 }
 
 function openMobileMenu() {
-    sidebar.classList.add("open");
-    scrim.classList.add("show");
-    menuToggle.setAttribute("aria-expanded", "true");
-    menuToggle.setAttribute("aria-label", "Close navigation");
+    sidebar?.classList.add("open");
+    scrim?.classList.add("show");
+
+    menuToggle?.setAttribute("aria-expanded", "true");
+    menuToggle?.setAttribute("aria-label", "Close navigation");
 }
 
 function showView(viewName, updateHash = true) {
-
     const selectedView = document.querySelector(
         `.view-panel[data-view="${viewName}"]`
     );
@@ -73,165 +105,162 @@ function showView(viewName, updateHash = true) {
     });
 
     navLinks.forEach(link => {
+        const active = link.dataset.viewTarget === viewName;
 
-        const isActive = link.dataset.viewTarget === viewName;
+        link.classList.toggle("active", active);
 
-        link.classList.toggle("active", isActive);
-
-        if (isActive) {
+        if (active) {
             link.setAttribute("aria-current", "page");
         } else {
             link.removeAttribute("aria-current");
         }
-
     });
 
     closeMobileMenu();
 
-    mainContent.scrollTop = 0;
+    if (mainContent) {
+        mainContent.scrollTop = 0;
+    }
 
     if (updateHash) {
         history.replaceState(null, "", `#${viewName}`);
     }
 
     if (viewName === "analysis") {
-
         requestAnimationFrame(() => {
-
-            if (incomeExpenseChart) incomeExpenseChart.resize();
-            if (categoryExpenseChart) categoryExpenseChart.resize();
-            if (savingsTrendChart) savingsTrendChart.resize();
-
+            incomeExpenseChart?.resize();
+            categoryExpenseChart?.resize();
+            savingsTrendChart?.resize();
         });
-
     }
-
 }
 
 navLinks.forEach(link => {
-
-    link.addEventListener("click", function (event) {
-
+    link.addEventListener("click", event => {
         event.preventDefault();
-        showView(this.dataset.viewTarget);
-
+        showView(link.dataset.viewTarget);
     });
-
 });
 
 document.querySelectorAll("[data-open-view]").forEach(button => {
-
-    button.addEventListener("click", function () {
-        showView(this.dataset.openView);
+    button.addEventListener("click", () => {
+        showView(button.dataset.openView);
     });
-
 });
 
-menuToggle.addEventListener("click", function () {
-
-    if (sidebar.classList.contains("open")) {
+menuToggle?.addEventListener("click", () => {
+    if (sidebar?.classList.contains("open")) {
         closeMobileMenu();
     } else {
         openMobileMenu();
     }
-
 });
 
-scrim.addEventListener("click", closeMobileMenu);
+scrim?.addEventListener("click", closeMobileMenu);
 
 function initializeNavigation() {
-
     const hash = window.location.hash.replace("#", "");
 
     const validView = document.querySelector(
         `.view-panel[data-view="${hash}"]`
     );
 
-    if (validView) {
-        showView(hash, false);
-    } else {
-        showView("overview", false);
-    }
-
+    showView(validView ? hash : "overview", false);
 }
 
 initializeNavigation();
-
 
 // =====================================
 // LOAD ALL TRANSACTIONS
 // =====================================
 
 async function loadTransactions() {
-
     try {
+        const response = await fetch(apiUrl, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            },
+            cache: "no-store"
+        });
 
-        const response = await fetch(apiUrl);
+        const result = await readResponse(response);
 
         if (!response.ok) {
-            throw new Error("Unable to load transactions");
+            throw new Error(
+                getErrorMessage(result, "Unable to load transactions")
+            );
         }
 
-        transactions = await response.json();
+        if (!Array.isArray(result)) {
+            throw new Error("Unexpected transaction response from server");
+        }
+
+        transactions = result;
 
         displayTransactions(transactions);
         updateDashboard();
 
     } catch (error) {
-
         console.error("Transaction loading error:", error);
-
     }
-
 }
-
 
 // =====================================
 // DISPLAY TRANSACTION TABLE
 // =====================================
 
 function displayTransactions(data) {
+    const table = getElement("transactionTable");
 
-    const table = document.getElementById("transactionTable");
+    if (!table) return;
 
     table.innerHTML = "";
 
-    data.forEach(transaction => {
+    if (!data || data.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
 
+        cell.colSpan = 7;
+        cell.textContent = "No transactions found.";
+        cell.style.textAlign = "center";
+
+        row.appendChild(cell);
+        table.appendChild(row);
+
+        return;
+    }
+
+    data.forEach(transaction => {
         const row = document.createElement("tr");
 
         const values = [
             transaction.transactionId,
             transaction.title,
-            "₹" + Number(transaction.amount).toLocaleString("en-IN"),
+            formatRupees(transaction.amount),
             transaction.type,
             transaction.category,
             transaction.transactionDate
         ];
 
         values.forEach((value, index) => {
-
             const cell = document.createElement("td");
 
             cell.textContent = value ?? "";
 
             if (index === 3) {
-
                 cell.className =
-                    transaction.type === "Income"
+                    String(transaction.type).toLowerCase() === "income"
                         ? "income-text"
                         : "expense-text";
-
             }
 
             row.appendChild(cell);
-
         });
 
         const actionCell = document.createElement("td");
 
         const editButton = document.createElement("button");
-
         editButton.className = "edit-btn";
         editButton.textContent = "✏️";
         editButton.type = "button";
@@ -242,7 +271,6 @@ function displayTransactions(data) {
         });
 
         const deleteButton = document.createElement("button");
-
         deleteButton.className = "delete-btn";
         deleteButton.textContent = "🗑️";
         deleteButton.type = "button";
@@ -257,302 +285,304 @@ function displayTransactions(data) {
 
         row.appendChild(actionCell);
         table.appendChild(row);
-
     });
-
 }
-
 
 // =====================================
 // DASHBOARD
 // =====================================
 
 function updateDashboard() {
-
     let income = 0;
     let expense = 0;
 
     transactions.forEach(transaction => {
+        const type = (transaction.type || "").trim().toLowerCase();
+        const amount = Number(transaction.amount || 0);
 
-        if ((transaction.type || "").trim().toLowerCase() === "income") {
-            income += Number(transaction.amount);
-        } else if (
-            (transaction.type || "").trim().toLowerCase() === "expense"
-        ) {
-            expense += Number(transaction.amount);
+        if (type === "income") {
+            income += amount;
+        } else if (type === "expense") {
+            expense += amount;
         }
-
     });
 
-    document.getElementById("income").textContent =
-        "₹" + income.toLocaleString("en-IN");
+    if (getElement("income")) {
+        getElement("income").textContent = formatRupees(income);
+    }
 
-    document.getElementById("expense").textContent =
-        "₹" + expense.toLocaleString("en-IN");
+    if (getElement("expense")) {
+        getElement("expense").textContent = formatRupees(expense);
+    }
 
-    document.getElementById("balance").textContent =
-        "₹" + (income - expense).toLocaleString("en-IN");
-
+    if (getElement("balance")) {
+        getElement("balance").textContent =
+            formatRupees(income - expense);
+    }
 }
-
 
 // =====================================
 // ADD / UPDATE TRANSACTION
 // =====================================
 
-document.getElementById("transactionForm")
-    .addEventListener("submit", async function (e) {
+const transactionForm = getElement("transactionForm");
 
-        e.preventDefault();
+transactionForm?.addEventListener("submit", async function (event) {
+    event.preventDefault();
 
-        const transaction = {
+    const transaction = {
+        title: getElement("title").value.trim(),
+        amount: Number(getElement("amount").value),
+        type: getElement("type").value,
+        category: getElement("category").value,
+        transactionDate: getElement("transactionDate").value
+    };
 
-            title: document.getElementById("title").value.trim(),
+    if (!transaction.title || !transaction.transactionDate ||
+        !Number.isFinite(transaction.amount) || transaction.amount <= 0) {
+        alert("Please enter valid transaction details.");
+        return;
+    }
 
-            amount: parseFloat(
-                document.getElementById("amount").value
-            ),
+    const isEditing = editingId !== null;
 
-            type: document.getElementById("type").value,
+    const url = isEditing
+        ? `${apiUrl}/${encodeURIComponent(editingId)}`
+        : apiUrl;
 
-            category: document.getElementById("category").value,
+    const submitButton = transactionForm.querySelector(
+        "button[type='submit']"
+    );
 
-            transactionDate:
-                document.getElementById("transactionDate").value
+    if (submitButton) submitButton.disabled = true;
 
-        };
+    try {
+        const response = await fetch(url, {
+            method: isEditing ? "PUT" : "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify(transaction)
+        });
 
-        const isEditing = editingId !== null;
+        const result = await readResponse(response);
 
-        const url = isEditing
-            ? apiUrl + "/" + editingId
-            : apiUrl;
-
-        try {
-
-            const response = await fetch(url, {
-
-                method: isEditing ? "PUT" : "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify(transaction)
-
-            });
-
-            if (!response.ok) {
-                throw new Error("Unable to save transaction");
-            }
-
-            editingId = null;
-
-            document.getElementById("transactionForm").reset();
-
-            document.querySelector(
-                "#transactionForm button[type='submit']"
-            ).textContent = addButtonLabel;
-
-            await loadTransactions();
-            await loadMonthlyAnalysis();
-
-            showView("transactions");
-
-        } catch (error) {
-
-            alert(error.message);
-
+        if (!response.ok) {
+            throw new Error(
+                getErrorMessage(result, "Unable to save transaction")
+            );
         }
 
-    });
+        editingId = null;
+        transactionForm.reset();
 
+        if (submitButton) {
+            submitButton.textContent = addButtonLabel;
+        }
+
+        await loadTransactions();
+        await loadMonthlyAnalysis();
+
+        showView("transactions");
+
+        alert(
+            isEditing
+                ? "Transaction updated successfully."
+                : "Transaction added successfully."
+        );
+
+    } catch (error) {
+        console.error("Save transaction error:", error);
+        alert(error.message);
+
+    } finally {
+        if (submitButton) submitButton.disabled = false;
+    }
+});
 
 // =====================================
 // EDIT TRANSACTION
 // =====================================
 
 function editTransaction(id) {
-
     const transaction = transactions.find(
-        t => t.transactionId === id
+        item => String(item.transactionId) === String(id)
     );
 
     if (!transaction) {
-        alert("Transaction not found");
+        alert("Transaction not found.");
         return;
     }
 
-    document.getElementById("title").value = transaction.title;
-    document.getElementById("amount").value = transaction.amount;
-    document.getElementById("type").value = transaction.type;
-    document.getElementById("category").value = transaction.category;
-    document.getElementById("transactionDate").value =
-        transaction.transactionDate;
+    getElement("title").value = transaction.title ?? "";
+    getElement("amount").value = transaction.amount ?? "";
+    getElement("type").value = transaction.type ?? "";
+    getElement("category").value = transaction.category ?? "";
+
+    getElement("transactionDate").value =
+        transaction.transactionDate ?? "";
 
     editingId = id;
 
-    document.querySelector(
-        "#transactionForm button[type='submit']"
-    ).textContent = updateButtonLabel;
+    const submitButton = transactionForm.querySelector(
+        "button[type='submit']"
+    );
+
+    if (submitButton) {
+        submitButton.textContent = updateButtonLabel;
+    }
 
     showView("add");
 
-    document.getElementById("transactionForm").scrollIntoView({
+    transactionForm.scrollIntoView({
         behavior: "smooth",
         block: "start"
     });
-
 }
-
 
 // =====================================
 // DELETE TRANSACTION
 // =====================================
 
 async function deleteTransaction(id) {
-
     if (!confirm("Are you sure you want to delete this transaction?")) {
         return;
     }
 
     try {
+        const response = await fetch(
+            `${apiUrl}/${encodeURIComponent(id)}`,
+            {
+                method: "DELETE"
+            }
+        );
 
-        const response = await fetch(apiUrl + "/" + id, {
-            method: "DELETE"
-        });
+        const result = await readResponse(response);
 
         if (!response.ok) {
-            throw new Error("Unable to delete transaction");
+            throw new Error(
+                getErrorMessage(result, "Unable to delete transaction")
+            );
         }
 
         await loadTransactions();
         await loadMonthlyAnalysis();
 
+        alert("Transaction deleted successfully.");
+
     } catch (error) {
-
+        console.error("Delete transaction error:", error);
         alert(error.message);
-
     }
-
 }
-
 
 // =====================================
 // SEARCH TRANSACTIONS
 // =====================================
 
-document.getElementById("search").addEventListener("input", function () {
-
+getElement("search")?.addEventListener("input", function () {
     const keyword = this.value.trim().toLowerCase();
 
-    if (keyword === "") {
+    if (!keyword) {
         displayTransactions(transactions);
         return;
     }
 
     const filtered = transactions.filter(transaction => {
-
         return (
-
             String(transaction.transactionId).includes(keyword) ||
-
-            (transaction.title || "").toLowerCase().includes(keyword) ||
-
+            String(transaction.title || "").toLowerCase().includes(keyword) ||
             String(transaction.amount).includes(keyword) ||
-
-            (transaction.type || "").toLowerCase().includes(keyword) ||
-
-            (transaction.category || "").toLowerCase().includes(keyword) ||
-
-            (transaction.transactionDate || "").toLowerCase().includes(keyword)
-
+            String(transaction.type || "").toLowerCase().includes(keyword) ||
+            String(transaction.category || "").toLowerCase().includes(keyword) ||
+            String(transaction.transactionDate || "").toLowerCase().includes(keyword)
         );
-
     });
 
     displayTransactions(filtered);
-
 });
-
 
 // =====================================
 // PHONEPE CSV IMPORT
 // =====================================
 
-const phonePeFile = document.getElementById("phonePeFile");
-const uploadPhonePeBtn = document.getElementById("uploadPhonePeBtn");
-const uploadStatus = document.getElementById("uploadStatus");
-const importSummary = document.getElementById("importSummary");
+const phonePeFile = getElement("phonePeFile");
+const uploadPhonePeBtn = getElement("uploadPhonePeBtn");
+const uploadStatus = getElement("uploadStatus");
+const importSummary = getElement("importSummary");
 
-const totalImported = document.getElementById("totalImported");
-const successfulImports = document.getElementById("successfulImports");
-const duplicatesSkipped = document.getElementById("duplicatesSkipped");
-const manualReviewCount = document.getElementById("manualReviewCount");
+const totalImported = getElement("totalImported");
+const successfulImports = getElement("successfulImports");
+const duplicatesSkipped = getElement("duplicatesSkipped");
+const manualReviewCount = getElement("manualReviewCount");
 
-uploadPhonePeBtn.addEventListener("click", async function () {
-
-    const file = phonePeFile.files[0];
+uploadPhonePeBtn?.addEventListener("click", async function () {
+    const file = phonePeFile?.files?.[0];
 
     if (!file) {
-
-        uploadStatus.textContent = "Please select a PhonePe CSV file.";
-        uploadStatus.style.color = statusColors.error;
+        if (uploadStatus) {
+            uploadStatus.textContent = "Please select a PhonePe CSV file.";
+            uploadStatus.style.color = statusColors.error;
+        }
         return;
-
     }
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
-
         uploadStatus.textContent = "Please select a valid CSV file.";
         uploadStatus.style.color = statusColors.error;
         return;
-
     }
 
     const formData = new FormData();
-
     formData.append("file", file);
 
     uploadPhonePeBtn.disabled = true;
     uploadPhonePeBtn.textContent = "Importing...";
 
-    uploadStatus.textContent = "Importing transactions into MySQL...";
+    uploadStatus.textContent = "Importing transactions...";
     uploadStatus.style.color = statusColors.info;
 
-    importSummary.style.display = "none";
+    if (importSummary) {
+        importSummary.style.display = "none";
+    }
 
     try {
-
         const response = await fetch(phonePeUploadUrl, {
             method: "POST",
             body: formData
         });
 
-        const responseText = await response.text();
-
-        let result;
-
-        try {
-            result = JSON.parse(responseText);
-        } catch {
-            throw new Error(responseText || "Invalid server response");
-        }
+        const result = await readResponse(response);
 
         if (!response.ok) {
             throw new Error(
-                typeof result === "string"
-                    ? result
-                    : "PhonePe import failed"
+                getErrorMessage(result, "PhonePe import failed")
             );
         }
 
-        totalImported.textContent = result.totalTransactions;
-        successfulImports.textContent = result.importedTransactions;
-        duplicatesSkipped.textContent = result.duplicateTransactions;
-        manualReviewCount.textContent = result.manualReviewTransactions;
+        if (totalImported) {
+            totalImported.textContent = result?.totalTransactions ?? 0;
+        }
 
-        importSummary.style.display = "block";
+        if (successfulImports) {
+            successfulImports.textContent =
+                result?.importedTransactions ?? 0;
+        }
+
+        if (duplicatesSkipped) {
+            duplicatesSkipped.textContent =
+                result?.duplicateTransactions ?? 0;
+        }
+
+        if (manualReviewCount) {
+            manualReviewCount.textContent =
+                result?.manualReviewTransactions ?? 0;
+        }
+
+        if (importSummary) {
+            importSummary.style.display = "block";
+        }
 
         uploadStatus.textContent =
             "PhonePe statement imported successfully!";
@@ -565,32 +595,28 @@ uploadPhonePeBtn.addEventListener("click", async function () {
         phonePeFile.value = "";
 
     } catch (error) {
-
         uploadStatus.textContent = "Import failed: " + error.message;
         uploadStatus.style.color = statusColors.error;
 
         console.error("PhonePe import error:", error);
 
     } finally {
-
         uploadPhonePeBtn.disabled = false;
         uploadPhonePeBtn.textContent = importButtonLabel;
-
     }
-
 });
-
 
 // =====================================
 // FINWISE AI CHATBOT
 // =====================================
 
-const chatMessages = document.getElementById("chatMessages");
-const chatInput = document.getElementById("chatInput");
-const sendChatBtn = document.getElementById("sendChatBtn");
-const chatStatus = document.getElementById("chatStatus");
+const chatMessages = getElement("chatMessages");
+const chatInput = getElement("chatInput");
+const sendChatBtn = getElement("sendChatBtn");
+const chatStatus = getElement("chatStatus");
 
 function addChatMessage(message, sender) {
+    if (!chatMessages) return;
 
     const messageDiv = document.createElement("div");
 
@@ -603,156 +629,128 @@ function addChatMessage(message, sender) {
         sender === "user" ? "You" : "FinWise AI";
 
     const paragraph = document.createElement("p");
-
     paragraph.textContent = message;
 
     messageDiv.appendChild(heading);
     messageDiv.appendChild(paragraph);
 
     chatMessages.appendChild(messageDiv);
-
     chatMessages.scrollTop = chatMessages.scrollHeight;
-
 }
 
 async function sendChatMessage(message) {
-
-    const question = message.trim();
+    const question = String(message || "").trim();
 
     if (!question) {
-        chatInput.focus();
+        chatInput?.focus();
         return;
     }
 
     addChatMessage(question, "user");
 
-    chatInput.value = "";
+    if (chatInput) chatInput.value = "";
 
-    sendChatBtn.disabled = true;
-    sendChatBtn.textContent = "Thinking...";
+    if (sendChatBtn) {
+        sendChatBtn.disabled = true;
+        sendChatBtn.textContent = "Thinking...";
+    }
 
-    chatStatus.textContent = "FinWise AI is thinking...";
+    if (chatStatus) {
+        chatStatus.textContent = "FinWise AI is thinking...";
+    }
 
     try {
-
         const response = await fetch(aiChatUrl, {
-
             method: "POST",
-
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "Accept": "application/json"
             },
-
             body: JSON.stringify({
                 message: question
             })
-
         });
 
-        const responseText = await response.text();
-
-        let result;
-
-        try {
-            result = JSON.parse(responseText);
-        } catch {
-            throw new Error(responseText || "Invalid server response");
-        }
+        const result = await readResponse(response);
 
         if (!response.ok) {
-
             throw new Error(
-                result.message ||
-                result.response ||
-                "AI request failed"
+                getErrorMessage(result, "AI request failed")
             );
-
         }
 
-        if (!result.response) {
+        if (!result?.response) {
             throw new Error("FinWise AI returned an empty response.");
         }
 
         addChatMessage(result.response, "bot");
 
-        chatStatus.textContent = "";
+        if (chatStatus) chatStatus.textContent = "";
 
     } catch (error) {
+        console.error("FinWise AI error:", error);
 
         addChatMessage(
-            "Sorry, I couldn't connect to FinWise AI. " +
-            error.message +
-            " Please check that Spring Boot and Ollama are running.",
+            "Sorry, FinWise AI is currently unavailable. " +
+            error.message,
             "bot"
         );
 
-        chatStatus.textContent = "Connection failed.";
-
-        console.error("FinWise AI error:", error);
+        if (chatStatus) {
+            chatStatus.textContent = "Connection failed.";
+        }
 
     } finally {
+        if (sendChatBtn) {
+            sendChatBtn.disabled = false;
+            sendChatBtn.textContent = "Send ➤";
+        }
 
-        sendChatBtn.disabled = false;
-        sendChatBtn.textContent = "Send ➤";
-
-        chatInput.focus();
-
+        chatInput?.focus();
     }
-
 }
 
-sendChatBtn.addEventListener("click", function () {
+sendChatBtn?.addEventListener("click", () => {
     sendChatMessage(chatInput.value);
 });
 
-chatInput.addEventListener("keydown", function (event) {
-
+chatInput?.addEventListener("keydown", event => {
     if (event.key === "Enter") {
         event.preventDefault();
         sendChatMessage(chatInput.value);
     }
-
 });
 
 document.querySelectorAll(".suggestion-btn").forEach(button => {
-
-    button.addEventListener("click", function () {
-        sendChatMessage(this.dataset.question);
+    button.addEventListener("click", () => {
+        sendChatMessage(button.dataset.question);
     });
-
 });
-
 
 // =====================================
 // MONTHLY FINANCIAL ANALYSIS
 // =====================================
 
-const analysisYear = document.getElementById("analysisYear");
-const analysisMonth = document.getElementById("analysisMonth");
-const loadAnalysisBtn = document.getElementById("loadAnalysisBtn");
-const analysisStatus = document.getElementById("analysisStatus");
+const analysisYear = getElement("analysisYear");
+const analysisMonth = getElement("analysisMonth");
+const loadAnalysisBtn = getElement("loadAnalysisBtn");
+const analysisStatus = getElement("analysisStatus");
 
 const monthNames = [
-
     "January", "February", "March", "April",
     "May", "June", "July", "August",
     "September", "October", "November", "December"
-
 ];
 
-
 // =====================================
-// FINWISE CHART COLOUR PALETTE
+// CHART COLOURS
 // =====================================
 
 const chartColors = {
-
     income: "#588157",
     incomeLight: "rgba(88, 129, 87, 0.16)",
-
     expense: "#C87960",
     expenseLight: "rgba(200, 121, 96, 0.16)",
-
     darkGreen: "#344E41",
     sage: "#A3B18A",
     olive: "#89976B",
@@ -770,34 +768,16 @@ const chartColors = {
         "#A6B8A0",
         "#6C8061"
     ]
-
 };
-
-
-// =====================================
-// FORMAT INDIAN CURRENCY
-// =====================================
-
-function formatRupees(amount) {
-
-    return "₹" + Number(amount || 0).toLocaleString("en-IN", {
-
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-
-    });
-
-}
-
 
 // =====================================
 // INITIALIZE YEAR AND MONTH DROPDOWNS
 // =====================================
 
 function initializeAnalysisFilters() {
+    if (!analysisYear || !analysisMonth) return;
 
     const today = new Date();
-
     const currentYear = today.getFullYear();
 
     analysisYear.innerHTML = "";
@@ -807,14 +787,12 @@ function initializeAnalysisFilters() {
         year <= currentYear + 1;
         year++
     ) {
-
         const option = document.createElement("option");
 
         option.value = year;
         option.textContent = year;
 
         analysisYear.appendChild(option);
-
     }
 
     analysisYear.value = currentYear;
@@ -822,26 +800,25 @@ function initializeAnalysisFilters() {
     analysisMonth.innerHTML = "";
 
     monthNames.forEach((month, index) => {
-
         const option = document.createElement("option");
 
         option.value = index + 1;
         option.textContent = month;
 
         analysisMonth.appendChild(option);
-
     });
 
     analysisMonth.value = today.getMonth() + 1;
-
 }
-
 
 // =====================================
 // LOAD MONTHLY ANALYSIS
 // =====================================
 
 async function loadMonthlyAnalysis() {
+    if (!analysisYear || !analysisMonth || !loadAnalysisBtn) {
+        return;
+    }
 
     const year = analysisYear.value;
     const month = analysisMonth.value;
@@ -849,97 +826,109 @@ async function loadMonthlyAnalysis() {
     loadAnalysisBtn.disabled = true;
     loadAnalysisBtn.textContent = "Loading...";
 
-    analysisStatus.textContent =
-        "Loading monthly financial analysis...";
+    if (analysisStatus) {
+        analysisStatus.textContent =
+            "Loading monthly financial analysis...";
+    }
 
     try {
-
         const response = await fetch(
-            `${monthlyAnalysisUrl}?year=${year}&month=${month}`
+            `${monthlyAnalysisUrl}?year=${year}&month=${month}`,
+            {
+                headers: {
+                    "Accept": "application/json"
+                },
+                cache: "no-store"
+            }
         );
 
+        const data = await readResponse(response);
+
         if (!response.ok) {
-            throw new Error("Unable to load monthly analysis.");
+            throw new Error(
+                getErrorMessage(data, "Unable to load monthly analysis")
+            );
         }
 
-        const data = await response.json();
+        if (!data || typeof data !== "object") {
+            throw new Error("Invalid monthly analysis response.");
+        }
 
         displayMonthlySummary(data);
         displayIncomeExpenseChart(data);
         displayCategoryExpenseChart(data);
         displaySavingsTrendChart(data);
 
-        analysisStatus.textContent =
-            `Analysis loaded for ${monthNames[Number(month) - 1]} ${year}.`;
+        if (analysisStatus) {
+            analysisStatus.textContent =
+                `Analysis loaded for ${monthNames[Number(month) - 1]} ${year}.`;
+        }
 
         requestAnimationFrame(() => {
-
-            if (incomeExpenseChart) incomeExpenseChart.resize();
-            if (categoryExpenseChart) categoryExpenseChart.resize();
-            if (savingsTrendChart) savingsTrendChart.resize();
-
+            incomeExpenseChart?.resize();
+            categoryExpenseChart?.resize();
+            savingsTrendChart?.resize();
         });
 
     } catch (error) {
-
-        analysisStatus.textContent = error.message;
-
         console.error("Monthly analysis error:", error);
 
-    } finally {
+        if (analysisStatus) {
+            analysisStatus.textContent = error.message;
+        }
 
+    } finally {
         loadAnalysisBtn.disabled = false;
         loadAnalysisBtn.textContent = "View Analysis";
-
     }
-
 }
-
 
 // =====================================
 // DISPLAY MONTHLY SUMMARY
 // =====================================
 
 function displayMonthlySummary(data) {
+    if (getElement("monthlyIncome")) {
+        getElement("monthlyIncome").textContent =
+            formatRupees(data.totalIncome);
+    }
 
-    document.getElementById("monthlyIncome").textContent =
-        formatRupees(data.totalIncome);
+    if (getElement("monthlyExpense")) {
+        getElement("monthlyExpense").textContent =
+            formatRupees(data.totalExpense);
+    }
 
-    document.getElementById("monthlyExpense").textContent =
-        formatRupees(data.totalExpense);
+    if (getElement("monthlySavings")) {
+        getElement("monthlySavings").textContent =
+            formatRupees(data.savings);
+    }
 
-    document.getElementById("monthlySavings").textContent =
-        formatRupees(data.savings);
-
-    document.getElementById("savingsRate").textContent =
-        Number(data.savingsRate || 0).toFixed(2) + "%";
-
+    if (getElement("savingsRate")) {
+        getElement("savingsRate").textContent =
+            Number(data.savingsRate || 0).toFixed(2) + "%";
+    }
 }
-
 
 // =====================================
 // INCOME VS EXPENSE BAR CHART
 // =====================================
 
 function displayIncomeExpenseChart(data) {
+    const canvas = getElement("incomeExpenseChart");
 
-    const canvas = document.getElementById("incomeExpenseChart");
-    const context = canvas.getContext("2d");
+    if (!canvas || typeof Chart === "undefined") return;
 
     if (incomeExpenseChart) {
         incomeExpenseChart.destroy();
     }
 
-    incomeExpenseChart = new Chart(context, {
-
+    incomeExpenseChart = new Chart(canvas.getContext("2d"), {
         type: "bar",
 
         data: {
-
             labels: ["Income", "Expenses"],
 
             datasets: [{
-
                 label: "Amount (₹)",
 
                 data: [
@@ -958,21 +947,15 @@ function displayIncomeExpenseChart(data) {
                 ],
 
                 borderWidth: 1.5,
-
                 borderRadius: 9,
                 borderSkipped: false,
-
                 barPercentage: 0.48,
                 categoryPercentage: 0.55,
-
                 maxBarThickness: 75
-
             }]
-
         },
 
         options: {
-
             responsive: true,
             maintainAspectRatio: false,
 
@@ -986,13 +969,11 @@ function displayIncomeExpenseChart(data) {
             },
 
             plugins: {
-
                 legend: {
                     display: false
                 },
 
                 tooltip: {
-
                     backgroundColor: "#344E41",
                     titleColor: "#FFFFFF",
                     bodyColor: "#FFFFFF",
@@ -1000,21 +981,13 @@ function displayIncomeExpenseChart(data) {
                     cornerRadius: 8,
 
                     callbacks: {
-
-                        label: function (context) {
-                            return " " + formatRupees(context.raw);
-                        }
-
+                        label: context => " " + formatRupees(context.raw)
                     }
-
                 }
-
             },
 
             scales: {
-
                 x: {
-
                     grid: {
                         display: false
                     },
@@ -1025,21 +998,19 @@ function displayIncomeExpenseChart(data) {
 
                     ticks: {
                         color: "#344E41",
+
                         font: {
                             size: 13,
                             weight: "600"
                         }
                     }
-
                 },
 
                 y: {
-
                     beginAtZero: true,
 
                     grid: {
-                        color: "rgba(52, 78, 65, 0.08)",
-                        drawBorder: false
+                        color: "rgba(52, 78, 65, 0.08)"
                     },
 
                     border: {
@@ -1047,60 +1018,50 @@ function displayIncomeExpenseChart(data) {
                     },
 
                     ticks: {
-
                         color: "#6B7F6F",
 
                         font: {
                             size: 11
                         },
 
-                        callback: function (value) {
-                            return "₹" + Number(value).toLocaleString("en-IN");
-                        }
-
+                        callback: value =>
+                            "₹" + Number(value).toLocaleString("en-IN")
                     }
-
                 }
-
             }
-
         }
-
     });
-
 }
-
 
 // =====================================
 // CATEGORY-WISE DOUGHNUT CHART
 // =====================================
 
 function displayCategoryExpenseChart(data) {
+    const canvas = getElement("categoryExpenseChart");
 
-    const canvas = document.getElementById("categoryExpenseChart");
-    const context = canvas.getContext("2d");
+    if (!canvas || typeof Chart === "undefined") return;
 
     if (categoryExpenseChart) {
         categoryExpenseChart.destroy();
     }
 
-    const categories = data.categoryExpenses || [];
+    const categories = Array.isArray(data.categoryExpenses)
+        ? data.categoryExpenses
+        : [];
 
     const labels = categories.map(item => item.category);
-    const amounts = categories.map(item => Number(item.amount));
+    const amounts = categories.map(item => Number(item.amount || 0));
 
     const hasExpenses = amounts.length > 0;
 
-    categoryExpenseChart = new Chart(context, {
-
+    categoryExpenseChart = new Chart(canvas.getContext("2d"), {
         type: "doughnut",
 
         data: {
-
             labels: hasExpenses ? labels : ["No expenses"],
 
             datasets: [{
-
                 data: hasExpenses ? amounts : [1],
 
                 backgroundColor: hasExpenses
@@ -1108,24 +1069,16 @@ function displayCategoryExpenseChart(data) {
                     : ["#E6EADF"],
 
                 borderColor: "#FFFFFF",
-
                 borderWidth: 3,
-
                 hoverOffset: hasExpenses ? 9 : 0,
-
                 borderRadius: 4,
-
                 spacing: 2
-
             }]
-
         },
 
         options: {
-
             responsive: true,
             maintainAspectRatio: false,
-
             cutout: "66%",
 
             layout: {
@@ -1133,20 +1086,14 @@ function displayCategoryExpenseChart(data) {
             },
 
             plugins: {
-
                 legend: {
-
                     position: "bottom",
 
                     labels: {
-
                         color: "#344E41",
-
                         padding: 17,
-
                         usePointStyle: true,
                         pointStyle: "circle",
-
                         boxWidth: 9,
                         boxHeight: 9,
 
@@ -1154,106 +1101,79 @@ function displayCategoryExpenseChart(data) {
                             size: 11,
                             weight: "500"
                         }
-
                     }
-
                 },
 
                 tooltip: {
-
                     backgroundColor: "#344E41",
                     titleColor: "#FFFFFF",
                     bodyColor: "#FFFFFF",
-
                     padding: 12,
                     cornerRadius: 8,
 
                     callbacks: {
-
-                        label: function (context) {
-
+                        label: context => {
                             if (!hasExpenses) {
                                 return " No expenses";
                             }
 
                             return " " + context.label + ": " +
                                 formatRupees(context.raw);
-
                         }
-
                     }
-
                 }
-
             }
-
         }
-
     });
-
 }
-
 
 // =====================================
 // MONTHLY SAVINGS TREND CHART
 // =====================================
 
 function displaySavingsTrendChart(data) {
+    const canvas = getElement("savingsTrendChart");
 
-    const canvas = document.getElementById("savingsTrendChart");
-    const context = canvas.getContext("2d");
+    if (!canvas || typeof Chart === "undefined") return;
 
     if (savingsTrendChart) {
         savingsTrendChart.destroy();
     }
 
-    const trend = data.monthlyTrend || [];
+    const trend = Array.isArray(data.monthlyTrend)
+        ? data.monthlyTrend
+        : [];
 
-    savingsTrendChart = new Chart(context, {
-
+    savingsTrendChart = new Chart(canvas.getContext("2d"), {
         type: "line",
 
         data: {
-
             labels: trend.map(item => item.month),
 
             datasets: [{
-
                 label: "Monthly Savings (₹)",
 
-                data: trend.map(item => Number(item.savings)),
+                data: trend.map(item => Number(item.savings || 0)),
 
                 borderColor: chartColors.darkGreen,
-
                 backgroundColor: chartColors.incomeLight,
-
                 fill: true,
-
                 tension: 0.4,
-
                 borderWidth: 3,
-
                 pointRadius: 4,
                 pointHoverRadius: 7,
-
                 pointBackgroundColor: chartColors.income,
-
                 pointBorderColor: "#FFFFFF",
                 pointBorderWidth: 2
-
             }]
-
         },
 
         options: {
-
             responsive: true,
             maintainAspectRatio: false,
 
             plugins: {
-
                 legend: {
-
                     position: "bottom",
 
                     labels: {
@@ -1261,34 +1181,24 @@ function displaySavingsTrendChart(data) {
                         usePointStyle: true,
                         padding: 18
                     }
-
                 },
 
                 tooltip: {
-
                     backgroundColor: "#344E41",
                     titleColor: "#FFFFFF",
                     bodyColor: "#FFFFFF",
-
                     padding: 12,
                     cornerRadius: 8,
 
                     callbacks: {
-
-                        label: function (context) {
-                            return " " + formatRupees(context.raw);
-                        }
-
+                        label: context =>
+                            " " + formatRupees(context.raw)
                     }
-
                 }
-
             },
 
             scales: {
-
                 x: {
-
                     grid: {
                         display: false
                     },
@@ -1300,11 +1210,9 @@ function displaySavingsTrendChart(data) {
                     ticks: {
                         color: "#6B7F6F"
                     }
-
                 },
 
                 y: {
-
                     beginAtZero: false,
 
                     grid: {
@@ -1316,32 +1224,22 @@ function displaySavingsTrendChart(data) {
                     },
 
                     ticks: {
-
                         color: "#6B7F6F",
 
-                        callback: function (value) {
-                            return "₹" + Number(value).toLocaleString("en-IN");
-                        }
-
+                        callback: value =>
+                            "₹" + Number(value).toLocaleString("en-IN")
                     }
-
                 }
-
             }
-
         }
-
     });
-
 }
-
 
 // =====================================
 // VIEW ANALYSIS BUTTON
 // =====================================
 
-loadAnalysisBtn.addEventListener("click", loadMonthlyAnalysis);
-
+loadAnalysisBtn?.addEventListener("click", loadMonthlyAnalysis);
 
 // =====================================
 // INITIALIZE ANALYSIS FILTERS
@@ -1349,10 +1247,11 @@ loadAnalysisBtn.addEventListener("click", loadMonthlyAnalysis);
 
 initializeAnalysisFilters();
 
-
 // =====================================
 // INITIAL LOAD
 // =====================================
 
-loadTransactions();
-loadMonthlyAnalysis();
+document.addEventListener("DOMContentLoaded", async () => {
+    await loadTransactions();
+    await loadMonthlyAnalysis();
+});
